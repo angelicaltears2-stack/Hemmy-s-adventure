@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HEMMY'S NIGHT — THE 1000-LINE ENGINE (Deluxe)</title>
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    html, body { width:100%; height:100%; }
+    body{
+      background:#050510;
+      overflow:hidden;
+      color:#fff;
+      font-family:"Courier New", Courier, monospace;
+      user-select:none;
+    }
+    canvas{
+      display:block;
+      width:100vw; height:100vh;
+      image-rendering:pixelated;
+      touch-action:none;
+    }
+
+    /* HUD (left) */
+    #hud{
+      position:absolute; top:16px; left:16px;
+      z-index:5;
+      pointer-events:none;
+      display:none;
+      width:380px;
+    }
+    .hudRow{ margin-bottom:10px; }
+    .hudText{
+      font-weight:800;
+      text-shadow:2px 2px 0 #000;
+      letter-spacing:0.5px;
+    }
+    .small{ font-size:13px; color:#bdbdbd; line-height:1.35; }
+    .barWrap{
+      width:260px; height:22px;
+      border:2px solid #fff;
+      background:rgba(0,0,0,0.55);
+      overflow:hidden;
+    }
+    .barFill{ height:100%; width:100%; transition:width .08s linear; }
+    #hpFill{ background:linear-gradient(90deg,#ff4a4a,#ff0000); }
+    #dashFill{ background:linear-gradient(90deg,#00ffff,#00ff88); }
+    #goldLine{ color:gold; font-size:18px; }
+    #invLine{
+      font-size:13px; color:#b6ffb6;
+      white-space:pre;
+      text-shadow:2px 2px 0 #000;
+    }
+
+    /* HUD (right) */
+    #rightHud{
+      position:absolute; top:16px; right:16px;
+      z-index:6; pointer-events:none;
+      display:none;
+      width:360px;
+      text-align:right;
+    }
+    #metersText{
+      font-size:18px;
+      font-weight:800;
+      text-shadow:2px 2px 0 #000;
+      margin-bottom:6px;
+    }
+    .meterBar{
+      width:320px; height:18px;
+      border:2px solid #fff;
+      background:rgba(0,0,0,0.55);
+      overflow:hidden;
+      margin-left:auto;
+    }
+    #meterFill{
+      height:100%;
+      width:0%;
+      background:linear-gradient(90deg,#00ffff,#00ff88);
+      transition:width .08s linear;
+    }
+    #bossHint{
+      font-size:13px; color:#7df9ff;
+      text-shadow:2px 2px 0 #000;
+      margin-top:6px;
+    }
+
+    /* Prompt */
+    #prompt{
+      position:absolute; left:0; right:0;
+      bottom:18%;
+      text-align:center;
+      font-size:24px;
+      color:yellow;
+      text-shadow:2px 2px 0 #000;
+      display:none;
+      z-index:8;
+      pointer-events:none;
+    }
+
+    /* Biome banner */
+    #banner{
+      position:absolute; left:0; right:0;
+      top:16%;
+      text-align:center;
+      font-size:64px;
+      font-weight:900;
+      color:cyan;
+      text-shadow:4px 4px 0 #000;
+      letter-spacing:2px;
+      opacity:0;
+      display:none;
+      z-index:9;
+      pointer-events:none;
+      transition:opacity 2.2s ease;
+    }
+
+    /* Overlays */
+    .overlay{
+      position:absolute; inset:0;
+      display:none;
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+      text-align:center;
+      z-index:20;
+      background:rgba(0,0,0,0.55);
+      backdrop-filter:blur(2px);
+      pointer-events:auto;
+    }
+    .panel{
+      width:min(940px, 92vw);
+      border:3px solid #fff;
+      background:rgba(0,0,0,0.86);
+      box-shadow:0 0 30px rgba(0,0,0,0.6);
+      padding:18px;
+    }
+    .title{
+      font-size:58px;
+      font-weight:900;
+      text-shadow:4px 4px 0 #000;
+      letter-spacing:1px;
+    }
+    .subtitle{
+      font-size:18px;
+      color:#ddd;
+      margin-top:10px;
+      text-shadow:2px 2px 0 #000;
+      line-height:1.4;
+      white-space:pre-wrap;
+    }
+    .menuGrid{
+      margin-top:18px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:14px;
+      align-items:stretch;
+    }
+    .menuBox{
+      border:2px solid #fff;
+      padding:14px;
+      background:rgba(255,255,255,0.06);
+      text-align:left;
+    }
+    .menuBox h3{
+      color:#7df9ff;
+      text-shadow:2px 2px 0 #000;
+      margin-bottom:10px;
+      font-size:18px;
+    }
+    .btnRow{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      margin-top:12px;
+    }
+    button{
+      font-family:inherit;
+      font-weight:900;
+      padding:10px 12px;
+      border:2px solid #fff;
+      background:#111;
+      color:#fff;
+      cursor:pointer;
+      text-transform:uppercase;
+      letter-spacing:0.5px;
+    }
+    button:hover{ filter:brightness(1.15); }
+    button:disabled{ opacity:0.5; cursor:not-allowed; }
+
+    .kv{
+      display:grid;
+      grid-template-columns: 180px 1fr;
+      gap:10px;
+      align-items:center;
+      margin:10px 0;
+      font-size:14px;
+      color:#ddd;
+      text-shadow:2px 2px 0 #000;
+    }
+    input[type="range"]{ width:100%; }
+    .pill{
+      display:inline-block;
+      padding:2px 8px;
+      border:1px solid rgba(255,255,255,0.4);
+      background:rgba(0,0,0,0.35);
+      border-radius:999px;
+      margin-left:6px;
+      font-size:12px;
+      color:#ffd166;
+    }
+    .blink{ animation: blinker 1s linear infinite; }
+    @keyframes blinker { 50% { opacity: 0; } }
+
+    /* Shop */
+    #shopOverlay{ z-index:40; }
+    #shopTitle{ font-size:26px; color:#ffd166; text-shadow:2px 2px 0 #000; }
+    #shopSub{ font-size:14px; color:#ddd; text-shadow:2px 2px 0 #000; margin-top:8px; }
+    .shopGrid{ margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .itemRow{
+      display:grid;
+      grid-template-columns: 1fr auto;
+      gap:10px;
+      align-items:center;
+      padding:8px;
+      border:1px solid rgba(255,255,255,0.25);
+      background:rgba(0,0,0,0.35);
+      margin-bottom:8px;
+    }
+    .itemName{ font-weight:900; }
+    .itemDesc{ font-size:12px; color:#ddd; margin-top:3px; }
+    .tagKey{ color:#ffd166; font-weight:900; }
+
+    /* Toast */
+    #toast{
+      position:absolute;
+      left:50%;
+      top:10px;
+      transform:translateX(-50%);
+      z-index:60;
+      padding:8px 12px;
+      border:2px solid #fff;
+      background:rgba(0,0,0,0.65);
+      font-size:14px;
+      text-shadow:2px 2px 0 #000;
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .25s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hudRow">
+      <div class="hudText">HEALTH</div>
+      <div class="barWrap"><div id="hpFill" class="barFill"></div></div>
+    </div>
+
+    <div class="hudRow">
+      <div class="hudText">DASH CHARGE</div>
+      <div class="barWrap"><div id="dashFill" class="barFill"></div></div>
+    </div>
+
+    <div class="hudRow">
+      <div id="goldLine" class="hudText">GOLD: <span id="goldVal">0</span></div>
+    </div>
+
+    <div class="hudRow" id="invLine"></div>
+
+    <div class="hudRow small">
+      Controls: <b>W/SPACE</b> jump (multi), <b>A/D</b> move, <b>SHIFT</b> dash, <b>E</b> shop, <b>1/2/3</b> use potions, <b>ESC</b> pause
+    </div>
+  </div>
+
+  <div id="rightHud">
+    <div id="metersText">0 m</div>
+    <div class="meterBar"><div id="meterFill"></div></div>
+    <div id="bossHint">Next boss: 1000 m</div>
+  </div>
+
+  <div id="prompt">PRESS 'E' TO OPEN SHOP</div>
+  <div id="banner">DESERT</div>
+  <div id="toast"></div>
+
+  <!-- TITLE SCREEN -->
+  <div id="titleOverlay" class="overlay" style="display:flex;">
+    <div class="panel">
+      <div class="title" style="color:#00ffff;">HEMMY'S NIGHT</div>
+      <div class="subtitle">
+        A sprint through night biomes, villages, potions, and bosses every 1000 meters.
+        Dash THROUGH bosses to damage them. Reach 10,000 meters to face the Last Hemmy.
+      </div>
+
+      <div class="menuGrid">
+        <div class="menuBox">
+          <h3>Play</h3>
+          <div class="subtitle" style="margin-top:0;">
+            Your first death per run revives at the last village you reached.
+          </div>
+          <div class="btnRow">
+            <button id="btnStart">Start Run</button>
+            <button id="btnSettings">Settings</button>
+          </div>
+          <div class="subtitle" style="margin-top:12px; font-size:14px;">
+            Tip: Click once to enable sound effects in some browsers.
+          </div>
+        </div>
+
+        <div class="menuBox">
+          <h3>How to Win</h3>
+          <div class="subtitle" style="margin-top:0; font-size:14px;">
+            • Every <b>1000m</b> a boss arena appears.<br/>
+            • Dash THROUGH the boss to hurt it.<br/>
+            • Villages are rare—stock up.<br/>
+            • At <b>10,000m</b>, the Last Hemmy appears.
+          </div>
+          <div class="subtitle" style="margin-top:10px; font-size:14px;">
+            Difficulty, camera shake, and audio are adjustable in Settings.
+          </div>
+        </div>
+      </div>
+
+      <div class="subtitle" style="margin-top:14px; font-size:14px;">
+        <span class="pill">No background music</span>
+        <span class="pill">Settings + Pause</span>
+        <span class="pill">Boss arenas</span>
+        <span class="pill">Village checkpoint revive</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="settingsOverlay" class="overlay">
+    <div class="panel">
+      <div class="title" style="font-size:40px; color:#ffd166;">SETTINGS</div>
+      <div class="subtitle" style="margin-top:8px;">
+        Changes apply instantly. Press <b>ESC</b> to return.
+      </div>
+
+      <div class="menuGrid" style="grid-template-columns:1fr;">
+        <div class="menuBox">
+          <h3>Game</h3>
+
+          <div class="kv">
+            <div>Difficulty</div>
+            <div>
+              <input id="diff" type="range" min="0" max="2" step="1" />
+              <div class="small" id="diffLabel"></div>
+            </div>
+          </div>
+
+          <div class="kv">
+            <div>Screen Shake</div>
+            <div>
+              <input id="shake" type="range" min="0" max="100" step="1" />
+              <div class="small" id="shakeLabel"></div>
+            </div>
+          </div>
+
+          <div class="kv">
+            <div>Pixel Crispness</div>
+            <div>
+              <input id="pixel" type="range" min="1" max="3" step="1" />
+              <div class="small" id="pixelLabel"></div>
+            </div>
+          </div>
+
+          <div class="kv">
+            <div>Particles</div>
+            <div>
+              <input id="particles" type="range" min="0" max="100" step="1" />
+              <div class="small" id="particlesLabel"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="menuBox">
+          <h3>Audio</h3>
+
+          <div class="kv">
+            <div>SFX Enabled</div>
+            <div>
+              <input id="sfxOn" type="range" min="0" max="1" step="1" />
+              <div class="small" id="sfxLabel"></div>
+            </div>
+          </div>
+
+          <div class="kv">
+            <div>SFX Volume</div>
+            <div>
+              <input id="sfxVol" type="range" min="0" max="100" step="1" />
+              <div class="small" id="sfxVolLabel"></div>
+            </div>
+          </div>
+
+          <div class="kv">
+            <div>Voice Tutorial</div>
+            <div>
+              <input id="ttsOn" type="range" min="0" max="1" step="1" />
+              <div class="small" id="ttsLabel"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btnRow" style="margin-top:14px; justify-content:space-between;">
+        <button id="btnBackTitle">Back</button>
+        <button id="btnResetSettings">Reset Defaults</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE -->
+  <div id="pauseOverlay" class="overlay">
+    <div class="panel">
+      <div class="title" style="font-size:44px; color:#7df9ff;">PAUSED</div>
+      <div class="subtitle">Press <b>ESC</b> to resume. Or adjust settings.</div>
+      <div class="btnRow" style="margin-top:14px;">
+        <button id="btnResume">Resume</button>
+        <button id="btnPauseSettings">Settings</button>
+        <button id="btnQuit">Quit to Title</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEATH -->
+  <div id="deathOverlay" class="overlay">
+    <div class="panel">
+      <div class="title" style="color:#ff4a4a;">YOU DIED</div>
+      <div class="subtitle" id="deathText">Press ENTER to continue.</div>
+      <div class="btnRow" style="margin-top:14px;">
+        <button id="btnDeathContinue">Continue</button>
+        <button id="btnDeathQuit">Quit to Title</button>
+      </div>
+      <div class="subtitle blink" style="margin-top:14px;">ENTER TO CONTINUE</div>
+    </div>
+  </div>
+
+  <!-- WIN -->
+  <div id="winOverlay" class="overlay">
+    <div class="panel">
+      <div class="title" style="color:#00ffff;">LAST HEMMY DEFEATED</div>
+      <div class="subtitle">
+        You reached the edge of the world at 10,000 meters and won the night.
+      </div>
+      <div class="btnRow" style="margin-top:14px;">
+        <button id="btnWinRestart">New Run</button>
+        <button id="btnWinTitle">Quit to Title</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHOP -->
+  <div id="shopOverlay" class="overlay">
+    <div class="panel">
+      <div id="shopTitle">VILLAGE SHOP</div>
+      <div id="shopSub">
+        Buy potions with gold. Close with <span class="tagKey">E</span> or <span class="tagKey">ESC</span>.
+      </div>
+
+      <div class="shopGrid">
+        <div class="menuBox">
+          <h3>For Sale</h3>
+          <div id="shopItems"></div>
+        </div>
+        <div class="menuBox">
+          <h3>Your Inventory</h3>
+          <div id="shopInv"></div>
+          <div class="small" style="margin-top:10px;">
+            Quick-use keys: <span class="tagKey">1</span> HP, <span class="tagKey">2</span> DASH, <span class="tagKey">3</span> JUMP
+          </div>
+          <div id="buffReadout" class="small" style="margin-top:10px; color:#b6ffb6; white-space:pre-wrap;"></div>
+        </div>
+      </div>
+
+      <div class="subtitle" style="margin-top:12px; font-size:14px;">
+        Gold: <span id="shopGold" style="color:gold; font-weight:900;">0</span>
+        <span class="pill">Villages are rare</span>
+        <span class="pill">Stock up</span>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+<script>
+"use strict";
+
+/* =========================================================================================
+   HEMMY'S NIGHT (Deluxe)
+   - No background music
+   - Title screen + pause + settings
+   - Idle has NO squish/wobble/effects
+   - Multi-jumps (base 2, +1 with Jump Potion)
+   - Villages are rare; first death per run respawns at last village reached
+   - Boss every 1000m; final boss at 10,000m; dash through bosses to damage
+========================================================================================= */
+
+/* ---------- SETTINGS ---------- */
+const Settings = {
+  difficulty: 1,          // 0 easy, 1 normal, 2 hard
+  shakePct: 70,           // 0..100
+  pixelCrisp: 2,          // 1..3 (1 = sharpest, 3 = softest upscale feel)
+  particlesPct: 75,       // 0..100
+  sfxOn: 1,               // 0/1
+  sfxVolPct: 35,          // 0..100
+  ttsOn: 1                // 0/1
+};
+
+function resetSettings() {
+  Settings.difficulty = 1;
+  Settings.shakePct = 70;
+  Settings.pixelCrisp = 2;
+  Settings.particlesPct = 75;
+  Settings.sfxOn = 1;
+  Settings.sfxVolPct = 35;
+  Settings.ttsOn = 1;
+}
+
+/* ---------- DOM ---------- */
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d", { alpha:false });
+
+const hud = document.getElementById("hud");
+const rightHud = document.getElementById("rightHud");
+const hpFill = document.getElementById("hpFill");
+const dashFill = document.getElementById("dashFill");
+const goldVal = document.getElementById("goldVal");
+const invLine = document.getElementById("invLine");
+
+const metersText = document.getElementById("metersText");
+const meterFill = document.getElementById("meterFill");
+const bossHint = document.getElementById("bossHint");
+
+const prompt = document.getElementById("prompt");
+const banner = document.getElementById("banner");
+const toast = document.getElementById("toast");
+
+const titleOverlay = document.getElementById("titleOverlay");
+const settingsOverlay = document.getElementById("settingsOverlay");
+const pauseOverlay = document.getElementById("pauseOverlay");
+const deathOverlay = document.getElementById("deathOverlay");
+const deathText = document.getElementById("deathText");
+const winOverlay = document.getElementById("winOverlay");
+const shopOverlay = document.getElementById("shopOverlay");
+
+const shopItemsDiv = document.getElementById("shopItems");
+const shopInvDiv = document.getElementById("shopInv");
+const shopGold = document.getElementById("shopGold");
+const buffReadout = document.getElementById("buffReadout");
+
+/* ---------- UI Buttons ---------- */
+document.getElementById("btnStart").onclick = () => startNewRun();
+document.getElementById("btnSettings").onclick = () => showSettings("title");
+document.getElementById("btnBackTitle").onclick = () => backFromSettings();
+document.getElementById("btnResetSettings").onclick = () => { resetSettings(); syncSettingsUI(); applySettings(); toastMsg("Settings reset."); };
+
+document.getElementById("btnResume").onclick = () => resumeGame();
+document.getElementById("btnPauseSettings").onclick = () => showSettings("pause");
+document.getElementById("btnQuit").onclick = () => goToTitle();
+
+document.getElementById("btnDeathContinue").onclick = () => handleContinueAfterDeath();
+document.getElementById("btnDeathQuit").onclick = () => goToTitle();
+
+document.getElementById("btnWinRestart").onclick = () => startNewRun();
+document.getElementById("btnWinTitle").onclick = () => goToTitle();
+
+/* ---------- Settings controls ---------- */
+const diff = document.getElementById("diff");
+const shake = document.getElementById("shake");
+const pixel = document.getElementById("pixel");
+const particles = document.getElementById("particles");
+const sfxOn = document.getElementById("sfxOn");
+const sfxVol = document.getElementById("sfxVol");
+const ttsOn = document.getElementById("ttsOn");
+
+const diffLabel = document.getElementById("diffLabel");
+const shakeLabel = document.getElementById("shakeLabel");
+const pixelLabel = document.getElementById("pixelLabel");
+const particlesLabel = document.getElementById("particlesLabel");
+const sfxLabel = document.getElementById("sfxLabel");
+const sfxVolLabel = document.getElementById("sfxVolLabel");
+const ttsLabel = document.getElementById("ttsLabel");
+
+let settingsReturnTo = "title";
+
+function syncSettingsUI() {
+  diff.value = Settings.difficulty;
+  shake.value = Settings.shakePct;
+  pixel.value = Settings.pixelCrisp;
+  particles.value = Settings.particlesPct;
+  sfxOn.value = Settings.sfxOn;
+  sfxVol.value = Settings.sfxVolPct;
+  ttsOn.value = Settings.ttsOn;
+
+  const diffNames = ["Easy (more forgiving)", "Normal", "Hard (more enemies)"];
+  diffLabel.textContent = diffNames[Settings.difficulty] || "Normal";
+  shakeLabel.textContent = `${Settings.shakePct}%`;
+  pixelLabel.textContent = Settings.pixelCrisp === 1 ? "Sharp" : (Settings.pixelCrisp === 2 ? "Crisp" : "Soft");
+  particlesLabel.textContent = `${Settings.particlesPct}%`;
+  sfxLabel.textContent = Settings.sfxOn ? "On" : "Off";
+  sfxVolLabel.textContent = `${Settings.sfxVolPct}%`;
+  ttsLabel.textContent = Settings.ttsOn ? "On" : "Off";
+}
+
+function applySettings() {
+  audio.setEnabled(Settings.sfxOn === 1);
+  audio.setVolume(Settings.sfxVolPct / 100);
+  // pixel crispness is applied in resize via a lower internal render scale
+  // particlesPct is used by emit
+  // shakePct scales camera shake intensity
+}
+
+function wireSettingInputs() {
+  const onAny = () => { syncSettingsUI(); applySettings(); };
+
+  diff.oninput = () => { Settings.difficulty = parseInt(diff.value,10); onAny(); };
+  shake.oninput = () => { Settings.shakePct = parseInt(shake.value,10); onAny(); };
+  pixel.oninput = () => { Settings.pixelCrisp = parseInt(pixel.value,10); resize(); onAny(); };
+  particles.oninput = () => { Settings.particlesPct = parseInt(particles.value,10); onAny(); };
+  sfxOn.oninput = () => { Settings.sfxOn = parseInt(sfxOn.value,10); onAny(); };
+  sfxVol.oninput = () => { Settings.sfxVolPct = parseInt(sfxVol.value,10); onAny(); };
+  ttsOn.oninput = () => { Settings.ttsOn = parseInt(ttsOn.value,10); onAny(); };
+}
+
+wireSettingInputs();
+syncSettingsUI();
+applySettings();
+
+/* ---------- Toast ---------- */
+let toastTimer = 0;
+function toastMsg(msg) {
+  toast.textContent = msg;
+  toast.style.opacity = "1";
+  toastTimer = 90;
+}
+
+/* ---------- Math + Vec ---------- */
+const M = {
+  lerp:(a,b,t)=>a+(b-a)*t,
+  clamp:(n,min,max)=>Math.min(Math.max(n,min),max),
+  rand:(min,max)=>Math.random()*(max-min)+min,
+  randInt:(min,max)=>Math.floor(Math.random()*(max-min+1)+min),
+  dist:(x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1)
+};
+
+class Vec2{
+  constructor(x=0,y=0){ this.x=x; this.y=y; }
+  add(v){ this.x+=v.x; this.y+=v.y; return this; }
+  mult(n){ this.x*=n; this.y*=n; return this; }
+}
+
+/* ---------- Audio (SFX only) ---------- */
+class SoundEngine{
+  constructor(){
+    this.enabled = true;
+    this.volume = 0.35;
+    this.ctx = null;
+    this.masterGain = null;
+    this.ttsOk = ("speechSynthesis" in window);
+  }
+  _ensure(){
+    if(this.ctx) return;
+    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = this.volume;
+    this.masterGain.connect(this.ctx.destination);
+  }
+  setEnabled(v){ this.enabled = !!v; }
+  setVolume(v){ this.volume = M.clamp(v,0,1); if(this.masterGain) this.masterGain.gain.value = this.volume; }
+  play(type){
+    if(!this.enabled) return;
+    this._ensure();
+    if(this.ctx.state === "suspended") this.ctx.resume();
+
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain); gain.connect(this.masterGain);
+
+    const stopAt = (s)=>{ osc.start(t); osc.stop(t+s); };
+
+    switch(type){
+      case "jump":
+        osc.type="square";
+        osc.frequency.setValueAtTime(160,t);
+        osc.frequency.linearRampToValueAtTime(320,t+0.09);
+        gain.gain.setValueAtTime(0.55,t);
+        gain.gain.exponentialRampToValueAtTime(0.01,t+0.14);
+        stopAt(0.14);
+        break;
+      case "dash":
+        osc.type="sawtooth";
+        osc.frequency.setValueAtTime(120,t);
+        osc.frequency.exponentialRampToValueAtTime(920,t+0.28);
+        gain.gain.setValueAtTime(0.55,t);
+        gain.gain.linearRampToValueAtTime(0,t+0.28);
+        stopAt(0.28);
+        break;
+      case "hit":
+        osc.type="sawtooth";
+        osc.frequency.setValueAtTime(110,t);
+        osc.frequency.exponentialRampToValueAtTime(20,t+0.18);
+        gain.gain.setValueAtTime(0.85,t);
+        gain.gain.exponentialRampToValueAtTime(0.01,t+0.18);
+        stopAt(0.18);
+        break;
+      case "coin":
+        osc.type="sine";
+        osc.frequency.setValueAtTime(1300,t);
+        osc.frequency.linearRampToValueAtTime(1900,t+0.08);
+        gain.gain.setValueAtTime(0.28,t);
+        gain.gain.linearRampToValueAtTime(0,t+0.22);
+        stopAt(0.22);
+        break;
+      case "talk":
+        osc.type="triangle";
+        osc.frequency.setValueAtTime(220+Math.random()*60,t);
+        gain.gain.setValueAtTime(0.10,t);
+        gain.gain.linearRampToValueAtTime(0,t+0.05);
+        stopAt(0.05);
+        break;
+    }
+  }
+  speak(text){
+    if(Settings.ttsOn !== 1) return;
+    if(!this.ttsOk) return;
+    try{
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.pitch = 0.6;
+      u.rate = 1.2;
+      u.volume = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const pick = voices.find(v => /Google US English/i.test(v.name)) || voices[0];
+      if(pick) u.voice = pick;
+      window.speechSynthesis.speak(u);
+    }catch{}
+  }
+}
+const audio = new SoundEngine();
+// Browser gesture to unlock audio
+window.addEventListener("pointerdown", () => audio._ensure(), { once:true });
+window.addEventListener("keydown", () => audio._ensure(), { once:true });
+
+/* ---------- Input ---------- */
+class InputHandler{
+  constructor(){
+    this.keys = {
+      up:false,left:false,right:false,dash:false,interact:false,
+      enter:false,esc:false,one:false,two:false,three:false
+    };
+    this.prev = { ...this.keys };
+
+    window.addEventListener("keydown",(e)=>{
+      if(["ArrowUp","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+      this._set(e.code,true);
+    },{passive:false});
+    window.addEventListener("keyup",(e)=>this._set(e.code,false));
+    window.addEventListener("blur",()=>this._reset());
+  }
+  _set(code,state){
+    switch(code){
+      case "KeyW": case "ArrowUp": case "Space": this.keys.up=state; break;
+      case "KeyA": case "ArrowLeft": this.keys.left=state; break;
+      case "KeyD": case "ArrowRight": this.keys.right=state; break;
+      case "ShiftLeft": case "ShiftRight": this.keys.dash=state; break;
+      case "KeyE": this.keys.interact=state; break;
+      case "Enter": this.keys.enter=state; break;
+      case "Escape": this.keys.esc=state; break;
+      case "Digit1": this.keys.one=state; break;
+      case "Digit2": this.keys.two=state; break;
+      case "Digit3": this.keys.three=state; break;
+    }
+  }
+  _reset(){
+    for(const k in this.keys) this.keys[k]=false;
+    this.prev = { ...this.keys };
+  }
+  endFrame(){ this.prev = { ...this.keys }; }
+  isPressed(k){ return !!this.keys[k]; }
+  isJustPressed(k){ return !!this.keys[k] && !this.prev[k]; }
+}
+const input = new InputHandler();
+
+/* ---------- Core constants ---------- */
+const GRAVITY = 0.65;
+const FRICTION = 0.85;
+const TERMINAL_VEL = 20;
+
+const METERS_PER_PIXEL = 1/10; // 10px = 1m
+const BOSS_INTERVAL_M = 1000;
+const FINAL_BOSS_M = 10000;
+
+/* ---------- Particles ---------- */
+class Particle{
+  constructor(x,y,color,type){
+    this.pos = new Vec2(x,y);
+    this.vel = new Vec2(M.rand(-5,5), M.rand(-5,5));
+    this.color = color;
+    this.life = 1.0;
+    this.decay = M.rand(0.02,0.05);
+    this.type = type; // dust/spark/blood
+    this.size = M.rand(3,6);
+  }
+  update(){
+    this.pos.add(this.vel);
+    this.life -= this.decay;
+    if(this.type==="blood") this.vel.y += 0.55;
+    if(this.type==="spark") this.vel.mult(0.9);
+  }
+  draw(ctx, cam){
+    ctx.globalAlpha = this.life;
+    ctx.fillStyle = this.color;
+    ctx.fillRect(this.pos.x - cam.pos.x, this.pos.y - cam.pos.y, this.size, this.size);
+    ctx.globalAlpha = 1;
+  }
+}
+class ParticleSystem{
+  constructor(){ this.particles = []; }
+  emit(x,y,color,count,type="dust"){
+    const pct = Settings.particlesPct / 100;
+    const n = Math.floor(count * pct);
+    if(n <= 0) return;
+    for(let i=0;i<n;i++) this.particles.push(new Particle(x,y,color,type));
+  }
+  update(){
+    for(let i=this.particles.length-1;i>=0;i--){
+      this.particles[i].update();
+      if(this.particles[i].life <= 0) this.particles.splice(i,1);
+    }
+  }
+  draw(ctx, cam){
+    for(const p of this.particles) p.draw(ctx, cam);
+  }
+  clear(){ this.particles.length=0; }
+}
+const particlesSys = new ParticleSystem();
+
+/* ---------- Camera ---------- */
+class Camera{
+  constructor(w,h){
+    this.pos = new Vec2(0,0);
+    this.width = w;
+    this.height = h;
+    this.shake = 0;
+  }
+  follow(target){
+    let tx = target.pos.x - this.width/2 + (target.facingRight ? 110 : -110);
+    let ty = target.pos.y - this.height/2;
+
+    this.pos.x = M.lerp(this.pos.x, tx, 0.085);
+    this.pos.y = M.lerp(this.pos.y, ty, 0.11);
+
+    if(this.shake > 0.01){
+      const scale = Settings.shakePct / 100;
+      const s = this.shake * scale;
+      this.pos.x += M.rand(-s,s);
+      this.pos.y += M.rand(-s,s);
+      this.shake *= 0.88;
+    } else {
+      this.shake = 0;
+    }
+  }
+  hitShake(amount){
+    this.shake = Math.max(this.shake, amount);
+  }
+}
+const camera = new Camera(window.innerWidth, window.innerHeight);
+
+/* ---------- Background ---------- */
+class Background{
+  constructor(){
+    this.stars = [];
+    for(let i=0;i<220;i++){
+      this.stars.push({
+        x:M.rand(0,2400),
+        y:M.rand(0,1200),
+        size:M.rand(1,3),
+        speed:M.rand(0.08,0.55),
+        alpha:M.rand(0.5,1)
+      });
+    }
+  }
+  draw(ctx, cam, viewW, viewH, biome){
+    let top = "#020014", bottom="#191970";
+    if(biome.id==="crimson"){ top="#120012"; bottom="#4b0f1a"; }
+    if(biome.id==="desert"){ top="#1a0f05"; bottom="#6b3b1b"; }
+
+    const grad = ctx.createLinearGradient(0,0,0,viewH);
+    grad.addColorStop(0,top);
+    grad.addColorStop(1,bottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,viewW,viewH);
+
+    // moon
+    ctx.save();
+    ctx.shadowBlur=50; ctx.shadowColor="#FFFFE0";
+    ctx.fillStyle="#FFFFF0";
+    ctx.beginPath();
+    ctx.arc(viewW-150-(cam.pos.x*0.01), 110-(cam.pos.y*0.01), 40, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    // stars
+    ctx.fillStyle="#fff";
+    for(const s of this.stars){
+      if(Math.random()>0.992) s.alpha = Math.random();
+      let rx = (s.x - cam.pos.x*s.speed) % viewW; if(rx<0) rx+=viewW;
+      ctx.globalAlpha = s.alpha;
+      ctx.fillRect(rx, s.y, s.size, s.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // mountains
+    let mount="#0c0c20";
+    if(biome.id==="crimson") mount="#220814";
+    if(biome.id==="desert") mount="#2b1408";
+
+    ctx.fillStyle = mount;
+    ctx.beginPath();
+    ctx.moveTo(0, viewH);
+    for(let x=0; x<=viewW; x+=10){
+      const n = Math.sin((x + cam.pos.x*0.2)*0.01)*100;
+      ctx.lineTo(x, viewH-100-n);
+    }
+    ctx.lineTo(viewW, viewH);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+const bg = new Background();
+
+/* ---------- Biomes ---------- */
+const BIOMES = [
+  { id:"midnight", name:"MIDNIGHT FIELDS", start:0,     platform:{ base:"#334", grass:"#112" } },
+  { id:"crimson",  name:"CRIMSON WASTES",  start:6000,  platform:{ base:"#422", grass:"#522" } },
+  { id:"desert",   name:"DESERT",          start:12000, platform:{ base:"#4a2c12", grass:"#7a4a1d" } }
+];
+function getBiomeByX(x){
+  let b = BIOMES[0];
+  for(const c of BIOMES) if(x>=c.start) b=c;
+  return b;
+}
+let currentBiome = getBiomeByX(0);
+let lastBiomeId = currentBiome.id;
+
+/* ---------- Banner ---------- */
+function showBanner(text){
+  banner.textContent = text;
+  banner.style.display = "block";
+  // force layout
+  banner.getBoundingClientRect();
+  banner.style.opacity = "1";
+  setTimeout(()=>banner.style.opacity="0", 90);
+  setTimeout(()=>banner.style.display="none", 2400);
+}
+
+/* ---------- Assets (optional PNGs) ---------- */
+const imgHemmy = new Image(); imgHemmy.src = "bubby1.png";
+const imgEnemy = new Image(); imgEnemy.src = "bubby2.png";
+
+/* ---------- Entities ---------- */
+class Entity{
+  constructor(x,y,w,h,img){
+    this.pos = new Vec2(x,y);
+    this.vel = new Vec2(0,0);
+    this.size = new Vec2(w,h);
+    this.img = img;
+
+    this.grounded=false;
+    this.facingRight=true;
+
+    this.scale = new Vec2(1,1);
+    this.targetScale = new Vec2(1,1);
+  }
+  applyPhysics(){
+    this.vel.y += GRAVITY;
+    this.pos.add(this.vel);
+    if(this.vel.y > TERMINAL_VEL) this.vel.y = TERMINAL_VEL;
+
+    // spring toward target scale
+    this.scale.x += (this.targetScale.x - this.scale.x)*0.2;
+    this.scale.y += (this.targetScale.y - this.scale.y)*0.2;
+
+    // ease target back to 1
+    this.targetScale.x = M.lerp(this.targetScale.x, 1, 0.1);
+    this.targetScale.y = M.lerp(this.targetScale.y, 1, 0.1);
+  }
+  squish(xAmt,yAmt){
+    this.scale.x=xAmt; this.scale.y=yAmt;
+  }
+  draw(ctx, cam){
+    const dx = this.pos.x - cam.pos.x + this.size.x/2;
+    const dy = this.pos.y - cam.pos.y + this.size.y;
+
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.scale(this.facingRight ? this.scale.x : -this.scale.x, this.scale.y);
+
+    if(this.img && this.img.complete){
+      ctx.drawImage(this.img, -this.size.x/2, -this.size.y, this.size.x, this.size.y);
+    } else {
+      ctx.fillStyle = "#ff00ff";
+      ctx.fillRect(-this.size.x/2, -this.size.y, this.size.x, this.size.y);
+    }
+    ctx.restore();
+  }
+}
+
+/* ---------- Buffs + Inventory ---------- */
+const BUFFS = {
+  DASH: { frames: 60*18 },
+  JUMP: { frames: 60*18 }
+};
+
+function formatSeconds(frames){ return Math.ceil(frames/60)+"s"; }
+
+/* ---------- Player ---------- */
+class Player extends Entity{
+  constructor(img){
+    super(100,300,50,50,img);
+    this.hp=3; this.maxHp=3;
+    this.gold=0;
+
+    this.baseDashCd=40;
+    this.dashCooldown=0;
+    this.dashTimer=0;
+    this.isDashing=false;
+    this.canDash=true;
+    this.maxDashTime=12;
+
+    this.invincible=0;
+
+    this.baseMaxJumps=2;
+    this.maxJumps=this.baseMaxJumps;
+    this.jumpsUsed=0;
+
+    this.inventory = { hp:0, dash:0, jump:0 };
+    this.buff = { dash:0, jump:0 };
+
+    this.ghostTrail = [];
+  }
+
+  hasDashBuff(){ return this.buff.dash>0; }
+  hasJumpBuff(){ return this.buff.jump>0; }
+  dashCdFrames(){
+    return this.hasDashBuff() ? Math.floor(this.baseDashCd*0.65) : this.baseDashCd;
+  }
+
+  updateBuffs(){
+    if(this.buff.dash>0) this.buff.dash--;
+    if(this.buff.jump>0) this.buff.jump--;
+    this.maxJumps = this.baseMaxJumps + (this.hasJumpBuff() ? 1 : 0);
+  }
+
+  usePotion(which){
+    if(which==="hp"){
+      if(this.inventory.hp<=0) return false;
+      if(this.hp>=this.maxHp) return false;
+      this.inventory.hp--;
+      this.hp = Math.min(this.maxHp, this.hp+1);
+      audio.play("coin");
+      particlesSys.emit(this.pos.x+25, this.pos.y+20, "#7CFF7C", 14, "spark");
+      toastMsg("Healed +1 HP");
+      return true;
+    }
+    if(which==="dash"){
+      if(this.inventory.dash<=0) return false;
+      this.inventory.dash--;
+      this.buff.dash = Math.max(this.buff.dash, BUFFS.DASH.frames);
+      audio.play("coin");
+      particlesSys.emit(this.pos.x+25, this.pos.y+20, "#00ffff", 14, "spark");
+      toastMsg("Dash boost activated");
+      return true;
+    }
+    if(which==="jump"){
+      if(this.inventory.jump<=0) return false;
+      this.inventory.jump--;
+      this.buff.jump = Math.max(this.buff.jump, BUFFS.JUMP.frames);
+      audio.play("coin");
+      particlesSys.emit(this.pos.x+25, this.pos.y+20, "#ffd166", 14, "spark");
+      toastMsg("Jump blessing activated");
+      return true;
+    }
+    return false;
+  }
+
+  update(map, bossActive){
+    this.updateBuffs();
+
+    // If shop/pause/title overlays, freeze movement
+    if(Game.state !== "PLAY") {
+      this.vel.x=0; this.vel.y=0;
+      this.targetScale.x=1; this.targetScale.y=1;
+      this.scale.x=1; this.scale.y=1;
+      return;
+    }
+
+    const idleDeadZone = 0.08;
+
+    // movement
+    if(!this.isDashing){
+      if(input.isPressed("left")){
+        this.vel.x = -6;
+        this.facingRight=false;
+      } else if(input.isPressed("right")){
+        this.vel.x = 6;
+        this.facingRight=true;
+      } else {
+        this.vel.x *= FRICTION;
+        if(Math.abs(this.vel.x) < idleDeadZone) this.vel.x = 0;
+      }
+
+      const isTrulyIdle = this.grounded && this.vel.x===0 && Math.abs(this.vel.y)<0.001 && this.invincible<=0;
+      if(isTrulyIdle){
+        // NO wobble/squish/effects while idle
+        this.targetScale.x=1; this.targetScale.y=1;
+        this.scale.x=1; this.scale.y=1;
+      } else {
+        // subtle run wobble only while moving on ground
+        if(this.grounded && Math.abs(this.vel.x)>1){
+          const s = Math.sin(performance.now()/55)*0.05;
+          this.targetScale.y = 0.92 + s;
+          this.targetScale.x = 1.08 - s;
+        } else {
+          this.targetScale.x=1;
+          this.targetScale.y=1;
+        }
+      }
+
+      // multi-jump
+      if(input.isJustPressed("up") && this.jumpsUsed < this.maxJumps){
+        const air = !this.grounded;
+        this.vel.y = air ? -13.5 : -15;
+        this.grounded=false;
+        this.jumpsUsed++;
+        this.squish(0.75, 1.25);
+        audio.play("jump");
+
+        // small effect only on jump (not idle)
+        particlesSys.emit(this.pos.x+25, this.pos.y+50, "#fff", air?4:7, "dust");
+        if(air) particlesSys.emit(this.pos.x+25, this.pos.y+25, "#00ffff", 8, "spark");
+      }
+    }
+
+    // dash
+    if(input.isJustPressed("dash") && this.canDash && this.dashCooldown<=0){
+      this.isDashing=true;
+      this.dashTimer=this.maxDashTime;
+      this.canDash=false;
+      this.vel.y=0;
+      this.vel.x = this.facingRight ? 25 : -25;
+      this.squish(1.6, 0.45);
+      audio.play("dash");
+      camera.hitShake(10);
+      particlesSys.emit(this.pos.x+25, this.pos.y+25, "#00ffff", 14, "spark");
+    }
+
+    if(this.isDashing){
+      this.dashTimer--;
+      this.vel.y=0;
+      if(this.dashTimer % 2 === 0){
+        this.ghostTrail.push({
+          x:this.pos.x, y:this.pos.y,
+          sx:this.scale.x, sy:this.scale.y,
+          a:0.8, fr:this.facingRight
+        });
+      }
+      if(this.dashTimer<=0){
+        this.isDashing=false;
+        this.vel.x *= 0.5;
+        this.dashCooldown = this.dashCdFrames();
+      }
+    }
+
+    if(this.dashCooldown>0) this.dashCooldown--;
+    if(this.grounded && this.dashCooldown<=0) this.canDash=true;
+
+    this.applyPhysics();
+    this.checkCollision(map);
+
+    // arena clamp
+    if(bossActive && bossActive.active){
+      const left = bossActive.arenaLeft + 10;
+      const right = bossActive.arenaRight - this.size.x - 10;
+      this.pos.x = M.clamp(this.pos.x, left, right);
+    }
+
+    for(let i=this.ghostTrail.length-1;i>=0;i--){
+      this.ghostTrail[i].a -= 0.1;
+      if(this.ghostTrail[i].a<=0) this.ghostTrail.splice(i,1);
+    }
+
+    if(this.invincible>0) this.invincible--;
+
+    if(this.pos.y>2000) this.hp=0;
+  }
+
+  checkCollision(map){
+    const wasGrounded = this.grounded;
+    this.grounded=false;
+
+    for(const p of map.platforms){
+      if(this.pos.x < p.x+p.w && this.pos.x+this.size.x > p.x &&
+         this.pos.y < p.y+p.h && this.pos.y+this.size.y > p.y){
+
+        const prevY = this.pos.y - this.vel.y;
+
+        // land on top
+        if(prevY + this.size.y <= p.y + 5){
+          this.pos.y = p.y - this.size.y;
+          this.vel.y=0;
+          this.grounded=true;
+          this.jumpsUsed=0;
+
+          if(!wasGrounded){
+            this.squish(1.15, 0.85);
+            particlesSys.emit(this.pos.x+25, this.pos.y+50, "#fff", 4, "dust");
+          }
+        }
+        // hit head
+        else if(prevY >= p.y+p.h){
+          this.pos.y = p.y+p.h;
+          this.vel.y=0;
+        }
+        // wall
+        else{
+          if(this.pos.x < p.x) this.pos.x = p.x - this.size.x;
+          else this.pos.x = p.x + p.w;
+          this.vel.x=0;
+        }
+      }
+    }
+  }
+
+  draw(ctx, cam){
+    // ghost trail
+    for(const g of this.ghostTrail){
+      ctx.save();
+      ctx.translate(g.x - cam.pos.x + 25, g.y - cam.pos.y + 50);
+      ctx.scale(g.fr ? g.sx : -g.sx, g.sy);
+      ctx.globalAlpha = g.a;
+      ctx.fillStyle = "cyan";
+      ctx.fillRect(-25, -50, 50, 50);
+      ctx.restore();
+    }
+
+    if(this.invincible>0 && (Math.floor(performance.now()/60)%2===0)) return;
+    super.draw(ctx, cam);
+  }
+}
+
+/* ---------- Enemy ---------- */
+class Enemy extends Entity{
+  constructor(x,y,img){
+    super(x,y,50,50,img);
+    this.active=true;
+  }
+  update(player, map){
+    if(!this.active) return;
+    if(Game.state !== "PLAY") return;
+
+    const dist = M.dist(this.pos.x,this.pos.y, player.pos.x,player.pos.y);
+    const diff = Settings.difficulty;
+
+    if(dist < 620){
+      const dir = player.pos.x > this.pos.x ? 1 : -1;
+      this.vel.x = dir * (diff===0 ? 1.6 : diff===1 ? 2.1 : 2.5);
+      this.facingRight = dir>0;
+
+      if(this.grounded && Math.random() < (diff===2 ? 0.016 : 0.01)){
+        this.vel.y = -10;
+        this.squish(0.85, 1.15);
+      }
+    } else {
+      this.vel.x *= 0.85;
+      if(Math.abs(this.vel.x) < 0.05) this.vel.x = 0;
+    }
+
+    this.applyPhysics();
+
+    this.grounded=false;
+    for(const p of map.platforms){
+      if(this.pos.x < p.x+p.w && this.pos.x+this.size.x > p.x &&
+         this.pos.y+this.size.y > p.y && this.pos.y < p.y+p.h &&
+         this.pos.y+this.size.y <= p.y+20){
+        this.pos.y = p.y - this.size.y;
+        this.vel.y=0;
+        this.grounded=true;
+      }
+    }
+
+    // player interaction
+    if(dist < 50 && Math.abs(this.pos.y - player.pos.y) < 55){
+      if(player.isDashing){
+        this.active=false;
+        audio.play("hit"); audio.play("coin");
+        player.gold += 10;
+        particlesSys.emit(this.pos.x+25, this.pos.y+25, "#ff0000", 18, "blood");
+        particlesSys.emit(this.pos.x+25, this.pos.y+25, "gold", 10, "spark");
+      } else if(player.invincible<=0){
+        player.hp--;
+        player.vel.y = -10;
+        player.vel.x = (player.pos.x < this.pos.x) ? -10 : 10;
+        player.invincible = 60;
+        audio.play("hit");
+        player.squish(0.55, 1.45);
+        camera.hitShake(8);
+      }
+    }
+  }
+}
+
+/* ---------- Boss ---------- */
+class Boss extends Entity{
+  constructor(x,y,isFinal,img=null){
+    super(x,y,isFinal?140:120,isFinal?140:120,img);
+    this.active=true;
+    this.isFinal=!!isFinal;
+    this.maxHp = isFinal ? 16 : 10;
+    this.hp = this.maxHp;
+    this.hitI = 0;
+    this.attackT = 0;
+    this.arenaLeft = x-600;
+    this.arenaRight = x+600;
+  }
+
+  update(player){
+    if(!this.active) return;
+    if(Game.state !== "PLAY") return;
+
+    if(this.hitI>0) this.hitI--;
+
+    const dir = player.pos.x > this.pos.x ? 1 : -1;
+    this.facingRight = dir>0;
+
+    const speed = this.isFinal ? 2.9 : 2.1;
+    this.vel.x = M.lerp(this.vel.x, dir*speed, 0.08);
+
+    this.attackT++;
+    const jumpEvery = this.isFinal ? 72 : 95;
+    if(this.attackT > jumpEvery && this.grounded){
+      this.attackT = 0;
+      this.vel.y = this.isFinal ? -16 : -14;
+      this.squish(0.85, 1.2);
+      particlesSys.emit(this.pos.x+this.size.x/2, this.pos.y+this.size.y, "#7df9ff", 16, "spark");
+      audio.play("dash");
+      camera.hitShake(this.isFinal ? 10 : 7);
+    }
+
+    this.applyPhysics();
+
+    // ground is fixed at y=500
+    if(this.pos.y + this.size.y > 500){
+      this.pos.y = 500 - this.size.y;
+      this.vel.y = 0;
+      this.grounded = true;
+    } else this.grounded = false;
+
+    this.pos.x = M.clamp(this.pos.x, this.arenaLeft+10, this.arenaRight-this.size.x-10);
+
+    // collision with player
+    const dx = (this.pos.x+this.size.x/2) - (player.pos.x+player.size.x/2);
+    const dy = (this.pos.y+this.size.y/2) - (player.pos.y+player.size.y/2);
+    const dist = Math.hypot(dx,dy);
+
+    if(dist < (this.isFinal ? 98 : 88)){
+      if(player.isDashing && this.hitI<=0){
+        this.hp--;
+        this.hitI = 18;
+        audio.play("hit");
+        camera.hitShake(this.isFinal ? 16 : 12);
+        particlesSys.emit(this.pos.x+this.size.x/2, this.pos.y+this.size.y/2, "#ff3333", this.isFinal?30:18, "blood");
+        particlesSys.emit(this.pos.x+this.size.x/2, this.pos.y+this.size.y/2, "#00ffff", 18, "spark");
+
+        if(this.hp<=0){
+          this.active=false;
+          audio.play("coin");
+          player.gold += this.isFinal ? 900 : 160;
+          camera.hitShake(this.isFinal ? 24 : 18);
+          particlesSys.emit(this.pos.x+this.size.x/2, this.pos.y+this.size.y/2, "gold", this.isFinal?60:28, "spark");
+        }
+      } else if(!player.isDashing && player.invincible<=0){
+        player.hp--;
+        player.invincible=70;
+        player.vel.y=-12;
+        player.vel.x = (player.pos.x < this.pos.x) ? -12 : 12;
+        audio.play("hit");
+        player.squish(0.55, 1.45);
+        camera.hitShake(this.isFinal ? 12 : 9);
+      }
+    }
+  }
+
+  draw(ctx, cam){
+    if(!this.active) return;
+    // body
+    const x = this.pos.x - cam.pos.x;
+    const y = this.pos.y - cam.pos.y;
+
+    ctx.save();
+    ctx.translate(x+this.size.x/2, y+this.size.y);
+    ctx.scale(this.facingRight ? this.scale.x : -this.scale.x, this.scale.y);
+
+    if(this.img && this.img.complete){
+      ctx.drawImage(this.img, -this.size.x/2, -this.size.y, this.size.x, this.size.y);
+    } else {
+      ctx.fillStyle = this.isFinal ? "#ff00ff" : "#00ffff";
+      ctx.shadowBlur = 18;
+      ctx.shadowColor = this.isFinal ? "#ff66ff" : "#00ffff";
+      ctx.fillRect(-this.size.x/2, -this.size.y, this.size.x, this.size.y);
+    }
+    ctx.restore();
+
+    // hp bar
+    const barW = 200, barH = 10;
+    const bx = x + this.size.x/2 - barW/2;
+    const by = y - 18;
+
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillRect(bx,by,barW,barH);
+    ctx.strokeStyle="#fff";
+    ctx.lineWidth=2;
+    ctx.strokeRect(bx,by,barW,barH);
+
+    ctx.fillStyle = "#ff3333";
+    ctx.fillRect(bx,by,barW*(this.hp/this.maxHp),barH);
+
+    if(this.isFinal){
+      ctx.font="bold 14px Courier New";
+      ctx.fillStyle="#ffccff";
+      ctx.textAlign="center";
+      ctx.fillText("LAST HEMMY", x+this.size.x/2, y-30);
+      ctx.textAlign="left";
+    }
+  }
+}
+
+/* ---------- Tutorial Ghost ---------- */
+class TutorialGhost{
+  constructor(img){
+    this.img = img;
+    this.pos = new Vec2(0,0);
+    this.text = "";
+    this.timer = 0;
+    this.spoken = Object.create(null);
+  }
+  update(player, meters, bossActive, finalActive){
+    const tx = player.pos.x - (player.facingRight ? 60 : -60);
+    const ty = player.pos.y - 92 + Math.sin(performance.now()/400)*10;
+
+    this.pos.x = M.lerp(this.pos.x, tx, 0.05);
+    this.pos.y = M.lerp(this.pos.y, ty, 0.05);
+
+    if(this.timer>0) this.timer--;
+
+    this._trig("intro", meters>30, "The moon is watching you...");
+    this._trig("jump", meters>120, "You can jump twice. Use it.");
+    this._trig("dash", meters>180, "SHIFT to dash. Dash is your sword.");
+    this._trig("shop", meters>600, "Villages are rare. Buy potions when you see one.");
+    this._trig("boss", meters>950 && !bossActive, "Every 1000 meters... a boss wakes up.");
+    this._trig("bossFight", bossActive, "Dash THROUGH the boss to hurt it!");
+    this._trig("final", finalActive, "That is the Last Hemmy. End it.");
+  }
+  _trig(id, cond, text){
+    if(cond && !this.spoken[id]){
+      this.spoken[id]=true;
+      this.say(text);
+    }
+  }
+  say(text){
+    this.text=text;
+    this.timer=240;
+    audio.play("talk");
+    audio.speak(text);
+  }
+  draw(ctx, cam){
+    const x = this.pos.x - cam.pos.x;
+    const y = this.pos.y - cam.pos.y;
+
+    ctx.save();
+    ctx.globalAlpha = 0.65;
+    ctx.shadowBlur=12; ctx.shadowColor="#fff";
+    if(this.img && this.img.complete) ctx.drawImage(this.img, x, y, 40, 40);
+    else{
+      ctx.fillStyle="#fff";
+      ctx.beginPath(); ctx.arc(x+20,y+20,20,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    if(this.timer>0 && this.text){
+      ctx.font="bold 16px Courier New";
+      const w = ctx.measureText(this.text).width + 20;
+      ctx.fillStyle="rgba(0,0,0,0.8)";
+      ctx.fillRect(x - w/2 + 20, y - 40, w, 30);
+      ctx.fillStyle="#fff";
+      ctx.textAlign="center";
+      ctx.fillText(this.text, x+20, y-20);
+      ctx.textAlign="left";
+    }
+  }
+}
+
+/* ---------- Villages + Map ---------- */
+class Village{
+  constructor(x,y){
+    this.x=x; this.y=y;
+    this.w=320; this.h=220;
+  }
+  isNear(player){
+    const px=player.pos.x+player.size.x/2;
+    const py=player.pos.y+player.size.y/2;
+    const cx=this.x+this.w/2;
+    const cy=this.y+40;
+    return M.dist(px,py,cx,cy) < 170;
+  }
+  spawnPoint(){
+    return { x:this.x+this.w/2-25, y:500-50 };
+  }
+  draw(ctx, cam){
+    const rx=this.x-cam.pos.x, ry=this.y-cam.pos.y;
+
+    ctx.fillStyle="#2a2a45";
+    ctx.fillRect(rx,ry,this.w,this.h);
+
+    ctx.fillStyle="#3a2a55";
+    ctx.beginPath();
+    ctx.moveTo(rx-20,ry);
+    ctx.lineTo(rx+this.w/2, ry-80);
+    ctx.lineTo(rx+this.w+20, ry);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle="#111";
+    ctx.fillRect(rx+this.w/2-22, ry+this.h-70, 44, 70);
+
+    ctx.save();
+    ctx.globalAlpha=0.9;
+    ctx.shadowBlur=18; ctx.shadowColor="#ffd166";
+    ctx.fillStyle="#ffd166";
+    ctx.fillRect(rx+this.w/2+40, ry+this.h-120, 10, 10);
+    ctx.restore();
+
+    ctx.fillStyle="#111";
+    ctx.fillRect(rx+18, ry+this.h-60, 90, 26);
+    ctx.fillStyle="#ffd166";
+    ctx.font="bold 12px Courier New";
+    ctx.fillText("SHOP", rx+30, ry+this.h-42);
+  }
+}
+
+class MapGenerator{
+  constructor(){
+    this.platforms=[];
+    this.villages=[];
+    this.genX=0;
+    this.nextVillageAt = 9000; // rare
+  }
+  reset(){
+    this.platforms=[];
+    this.villages=[];
+    this.platforms.push({ x:0, y:500, w:1000, h:500, color:"#223" });
+    this.genX=1000;
+    this.nextVillageAt = 9000;
+  }
+  update(player, enemies){
+    if(player.pos.x + 2000 > this.genX) this.spawnChunk(enemies);
+
+    if(this.genX > this.nextVillageAt){
+      this.spawnVillage();
+      // villages less common
+      this.nextVillageAt += M.randInt(6500, 9500);
+    }
+
+    if(this.platforms.length > 32) this.platforms.splice(0, this.platforms.length-32);
+    if(this.villages.length > 4) this.villages.splice(0, this.villages.length-4);
+  }
+  spawnChunk(enemies){
+    const width=M.rand(420,820);
+    const gap=M.rand(190,360);
+    const height=M.rand(300,600);
+
+    const biome=getBiomeByX(this.genX);
+    const plat={ x:this.genX+gap, y:height, w:width, h:800, color: biome.platform.base };
+    this.platforms.push(plat);
+
+    const diff=Settings.difficulty;
+    // enemy rate scales with difficulty + biome
+    let chance = (diff===0 ? 0.45 : diff===1 ? 0.60 : 0.72);
+    if(biome.id==="desert") chance *= 0.85;
+
+    if(Math.random() < chance){
+      enemies.push(new Enemy(plat.x+width/2, height-100, imgEnemy));
+    }
+
+    this.genX += gap + width;
+  }
+  spawnVillage(){
+    const vx=this.genX+250;
+    const vy=500-220;
+    const v=new Village(vx,vy);
+    this.villages.push(v);
+    // big safe platform for village
+    this.platforms.push({ x:vx-250, y:500, w:1400, h:800, color:"#26263a" });
+  }
+  spawnArena(centerX){
+    const arenaW=1600;
+    const leftX=centerX - arenaW/2;
+    this.platforms.push({ x:leftX, y:500, w:arenaW, h:900, color:"#122" });
+    this.genX = Math.max(this.genX, leftX+arenaW+400);
+    return { left:leftX, right:leftX+arenaW };
+  }
+  draw(ctx, cam, biome){
+    for(const p of this.platforms){
+      if(p.x+p.w < cam.pos.x || p.x > cam.pos.x+cam.width) continue;
+      ctx.fillStyle = p.color || biome.platform.base;
+      ctx.fillRect(p.x-cam.pos.x, p.y-cam.pos.y, p.w, p.h);
+      ctx.fillStyle = biome.platform.grass;
+      ctx.fillRect(p.x-cam.pos.x, p.y-cam.pos.y, p.w, 20);
+    }
+    for(const v of this.villages){
+      if(v.x+v.w < cam.pos.x || v.x > cam.pos.x+cam.width) continue;
+      v.draw(ctx, cam);
+    }
+  }
+}
+const map = new MapGenerator();
+
+/* ---------- Shop ---------- */
+const SHOP_ITEMS = [
+  { id:"hp", name:"HP Potion", cost:25, desc:"Heals +1 HP (cannot exceed max).", buy(p){ p.inventory.hp++; } },
+  { id:"dash", name:"Dash Potion", cost:40, desc:"Reduced dash cooldown for ~18s.", buy(p){ p.inventory.dash++; } },
+  { id:"jump", name:"Jump Potion", cost:45, desc:"+1 air jump for ~18s.", buy(p){ p.inventory.jump++; } }
+];
+
+function refreshShop(){
+  shopGold.textContent = String(player.gold);
+
+  shopItemsDiv.innerHTML = "";
+  for(const it of SHOP_ITEMS){
+    const row = document.createElement("div");
+    row.className = "itemRow";
+
+    const left = document.createElement("div");
+    left.innerHTML = `
+      <div class="itemName">${it.name} <span style="color:gold;">(${it.cost}g)</span></div>
+      <div class="itemDesc">${it.desc}</div>
+    `;
+
+    const btn = document.createElement("button");
+    btn.textContent = "BUY";
+    btn.disabled = player.gold < it.cost;
+
+    btn.onclick = () => {
+      if(player.gold < it.cost) return;
+      player.gold -= it.cost;
+      it.buy(player);
+      audio.play("coin");
+      refreshShop();
+    };
+
+    row.appendChild(left);
+    row.appendChild(btn);
+    shopItemsDiv.appendChild(row);
+  }
+
+  const inv = player.inventory;
+  const hpDisabled = inv.hp<=0 || player.hp>=player.maxHp;
+  shopInvDiv.innerHTML = `
+    <div class="itemRow">
+      <div>
+        <div class="itemName">HP Potion</div>
+        <div class="itemDesc">Press <b>1</b>. Count: <b>${inv.hp}</b></div>
+      </div>
+      <button id="useHp" ${hpDisabled ? "disabled" : ""}>USE</button>
+    </div>
+    <div class="itemRow">
+      <div>
+        <div class="itemName">Dash Potion</div>
+        <div class="itemDesc">Press <b>2</b>. Count: <b>${inv.dash}</b></div>
+      </div>
+      <button id="useDash" ${inv.dash<=0 ? "disabled" : ""}>USE</button>
+    </div>
+    <div class="itemRow">
+      <div>
+        <div class="itemName">Jump Potion</div>
+        <div class="itemDesc">Press <b>3</b>. Count: <b>${inv.jump}</b></div>
+      </div>
+      <button id="useJump" ${inv.jump<=0 ? "disabled" : ""}>USE</button>
+    </div>
+  `;
+
+  const useHp = document.getElementById("useHp");
+  const useDash = document.getElementById("useDash");
+  const useJump = document.getElementById("useJump");
+  if(useHp) useHp.onclick = () => { player.usePotion("hp"); refreshShop(); };
+  if(useDash) useDash.onclick = () => { player.usePotion("dash"); refreshShop(); };
+  if(useJump) useJump.onclick = () => { player.usePotion("jump"); refreshShop(); };
+
+  const lines = [];
+  if(player.buff.dash>0) lines.push(`Dash Boost: ${formatSeconds(player.buff.dash)}`);
+  if(player.buff.jump>0) lines.push(`Jump Blessing: ${formatSeconds(player.buff.jump)} (+1 jump)`);
+  buffReadout.textContent = lines.length ? ("Active Buffs:\n"+lines.join("\n")) : "Active Buffs:\n(none)";
+}
+
+/* ---------- Game State ---------- */
+const Game = {
+  state: "TITLE", // TITLE, SETTINGS, PLAY, SHOP, PAUSE, DEAD, WIN
+  shopNearVillage: null
+};
+
+let player = new Player(imgHemmy);
+let enemies = [];
+let ghost = new TutorialGhost(imgHemmy);
+
+let boss = null;
+let finalBoss = null;
+let nextBossAtM = BOSS_INTERVAL_M;
+
+// checkpoint rule
+let lastVillageCheckpoint = null;
+let usedCheckpointRevive = false;
+
+function metersFromPlayer(){
+  return Math.max(0, Math.floor(player.pos.x * METERS_PER_PIXEL));
+}
+
+/* ---------- Resize / render scale ---------- */
+function resize(){
+  // pixelCrisp: 1 => higher internal res, 3 => lower internal res for chunky look
+  // We'll render internally at 1/scale to get the vibe without heavy blur.
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const crisp = Settings.pixelCrisp; // 1..3
+  const internalScale = (crisp === 1 ? 1.0 : crisp === 2 ? 0.85 : 0.70);
+
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+
+  canvas.width = Math.floor(w * dpr * internalScale);
+  canvas.height = Math.floor(h * dpr * internalScale);
+
+  // Scale drawing up to CSS pixels
+  ctx.setTransform((dpr/internalScale), 0, 0, (dpr/internalScale), 0, 0);
+
+  camera.width = w;
+  camera.height = h;
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* ---------- HUD updates ---------- */
+function updateHUD(){
+  const meters = metersFromPlayer();
+
+  // show HUD only while playing (or shop/pause/death/win)
+  const show = (Game.state !== "TITLE" && Game.state !== "SETTINGS");
+  hud.style.display = show ? "block" : "none";
+  rightHud.style.display = show ? "block" : "none";
+
+  hpFill.style.width = (player.hp/player.maxHp*100)+"%";
+
+  const cd = player.dashCdFrames();
+  let dashPct = 100;
+  if(player.isDashing) dashPct = (player.dashTimer/player.maxDashTime)*100;
+  else if(!player.canDash) dashPct = ((cd - player.dashCooldown)/cd)*100;
+  dashFill.style.width = M.clamp(dashPct,0,100)+"%";
+
+  goldVal.textContent = String(player.gold);
+
+  const buffs = [];
+  if(player.buff.dash>0) buffs.push(`DASH:${formatSeconds(player.buff.dash)}`);
+  if(player.buff.jump>0) buffs.push(`JUMP:${formatSeconds(player.buff.jump)}`);
+
+  invLine.textContent =
+    `INV  HP:${player.inventory.hp}  DASH:${player.inventory.dash}  JUMP:${player.inventory.jump}\n`+
+    `BUFF ${buffs.length ? buffs.join("  ") : "(none)"}\n`+
+    `CHKPT ${(lastVillageCheckpoint ? "VILLAGE" : "NONE")}  REVIVE ${usedCheckpointRevive ? "USED" : "READY"}`;
+
+  metersText.textContent = `${meters.toLocaleString()} m`;
+
+  const segStart = Math.floor(meters/BOSS_INTERVAL_M)*BOSS_INTERVAL_M;
+  const inSeg = M.clamp(meters-segStart, 0, BOSS_INTERVAL_M);
+  meterFill.style.width = `${(inSeg/BOSS_INTERVAL_M)*100}%`;
+
+  if(finalBoss && finalBoss.active) bossHint.textContent = `FINAL: ${finalBoss.hp}/${finalBoss.maxHp} HP`;
+  else if(boss && boss.active) bossHint.textContent = `BOSS: ${boss.hp}/${boss.maxHp} HP`;
+  else if(meters < FINAL_BOSS_M) bossHint.textContent = `Next boss: ${nextBossAtM.toLocaleString()} m`;
+  else bossHint.textContent = `Final boss at ${FINAL_BOSS_M.toLocaleString()} m`;
+}
+
+/* ---------- Interaction prompt + checkpoint ---------- */
+function updateVillageLogic(){
+  Game.shopNearVillage = null;
+  for(const v of map.villages){
+    if(v.isNear(player)) { Game.shopNearVillage = v; break; }
+  }
+  if(Game.shopNearVillage){
+    lastVillageCheckpoint = Game.shopNearVillage.spawnPoint();
+  }
+
+  if(Game.shopNearVillage && Game.state==="PLAY"){
+    prompt.style.display="block";
+    prompt.textContent="PRESS 'E' TO OPEN SHOP";
+  } else {
+    prompt.style.display="none";
+  }
+}
+
+/* ---------- Boss spawning ---------- */
+function spawnBossIfNeeded(){
+  const meters = metersFromPlayer();
+
+  // final boss
+  if(meters >= FINAL_BOSS_M && !finalBoss){
+    const centerX = player.pos.x + 900;
+    const arena = map.spawnArena(centerX);
+    finalBoss = new Boss(centerX+280, 500-140, true, imgHemmy);
+    finalBoss.arenaLeft = arena.left;
+    finalBoss.arenaRight = arena.right;
+    enemies = enemies.filter(e => e.pos.x < arena.left-300 || e.pos.x > arena.right+300);
+    showBanner("LAST HEMMY");
+    audio.play("dash"); audio.play("hit");
+    return;
+  }
+
+  if(meters < nextBossAtM) return;
+  if(meters >= FINAL_BOSS_M) return;
+  if(boss && boss.active) return;
+
+  const centerX = player.pos.x + 900;
+  const arena = map.spawnArena(centerX);
+
+  boss = new Boss(centerX+240, 500-120, false, null);
+  boss.arenaLeft = arena.left;
+  boss.arenaRight = arena.right;
+
+  enemies = enemies.filter(e => e.pos.x < arena.left-300 || e.pos.x > arena.right+300);
+
+  showBanner("BOSS FIGHT");
+  audio.play("dash"); audio.play("hit");
+
+  nextBossAtM += BOSS_INTERVAL_M;
+}
+
+/* ---------- Flow: overlays ---------- */
+function hideAllOverlays(){
+  titleOverlay.style.display="none";
+  settingsOverlay.style.display="none";
+  pauseOverlay.style.display="none";
+  deathOverlay.style.display="none";
+  winOverlay.style.display="none";
+  shopOverlay.style.display="none";
+}
+function showTitle(){
+  hideAllOverlays();
+  titleOverlay.style.display="flex";
+  Game.state = "TITLE";
+}
+function showSettings(returnTo){
+  hideAllOverlays();
+  settingsOverlay.style.display="flex";
+  Game.state = "SETTINGS";
+  settingsReturnTo = returnTo || "title";
+  syncSettingsUI();
+}
+function backFromSettings(){
+  if(settingsReturnTo==="pause"){
+    hideAllOverlays();
+    pauseOverlay.style.display="flex";
+    Game.state = "PAUSE";
+  } else {
+    showTitle();
+  }
+}
+function pauseGame(){
+  if(Game.state!=="PLAY") return;
+  hideAllOverlays();
+  pauseOverlay.style.display="flex";
+  Game.state="PAUSE";
+  toastMsg("Paused");
+}
+function resumeGame(){
+  if(Game.state!=="PAUSE") return;
+  hideAllOverlays();
+  Game.state="PLAY";
+}
+function openShop(){
+  if(Game.state!=="PLAY") return;
+  hideAllOverlays();
+  shopOverlay.style.display="flex";
+  Game.state="SHOP";
+  refreshShop();
+}
+function closeShop(){
+  if(Game.state!=="SHOP") return;
+  hideAllOverlays();
+  Game.state="PLAY";
+  prompt.style.display="none";
+}
+shopOverlay.addEventListener("click", (e) => { if(e.target===shopOverlay) closeShop(); });
+
+function showDeath(){
+  hideAllOverlays();
+  deathOverlay.style.display="flex";
+  Game.state="DEAD";
+  const canRevive = (!usedCheckpointRevive && !!lastVillageCheckpoint);
+  deathText.textContent = canRevive
+    ? "Your first death revives at the last village. Press ENTER to revive."
+    : "No revive left. Press ENTER to start a new run.";
+}
+function showWin(){
+  hideAllOverlays();
+  winOverlay.style.display="flex";
+  Game.state="WIN";
+}
+
+/* ---------- Start / Quit ---------- */
+function startNewRun(){
+  hideAllOverlays();
+  Game.state="PLAY";
+  // reset
+  player = new Player(imgHemmy);
+  enemies = [];
+  ghost = new TutorialGhost(imgHemmy);
+  particlesSys.clear();
+  map.reset();
+  boss = null;
+  finalBoss = null;
+  nextBossAtM = BOSS_INTERVAL_M;
+
+  lastVillageCheckpoint = null;
+  usedCheckpointRevive = false;
+
+  camera.pos.x = 0; camera.pos.y = 0;
+
+  currentBiome = getBiomeByX(0);
+  lastBiomeId = currentBiome.id;
+  showBanner(currentBiome.name);
+
+  toastMsg("Run started");
+}
+function goToTitle(){
+  showTitle();
+  // keep settings, but stop gameplay state
+  toastMsg("Back to title");
+}
+
+/* ---------- Death continue logic (checkpoint) ---------- */
+function respawnAtCheckpoint(){
+  if(!lastVillageCheckpoint) return false;
+
+  // wipe threats + fights
+  enemies = [];
+  boss = null;
+  finalBoss = null;
+
+  // Keep gold + inventory + buffs (feels good); reset HP/state
+  const keepGold = player.gold;
+  const keepInv = { ...player.inventory };
+  const keepBuff = { ...player.buff };
+
+  player = new Player(imgHemmy);
+  player.gold = keepGold;
+  player.inventory = keepInv;
+  player.buff = keepBuff;
+
+  player.pos.x = lastVillageCheckpoint.x;
+  player.pos.y = lastVillageCheckpoint.y;
+  player.vel.x = 0; player.vel.y = 0;
+  player.invincible = 90;
+
+  particlesSys.clear();
+
+  // Next boss aligns to current meters
+  const m = metersFromPlayer();
+  nextBossAtM = (Math.floor(m / BOSS_INTERVAL_M) + 1) * BOSS_INTERVAL_M;
+
+  currentBiome = getBiomeByX(player.pos.x);
+  lastBiomeId = currentBiome.id;
+
+  showBanner("CHECKPOINT");
+  toastMsg("Revived at village");
+
+  Game.state="PLAY";
+  hideAllOverlays();
+  return true;
+}
+function handleContinueAfterDeath(){
+  if(Game.state!=="DEAD") return;
+  const canRevive = (!usedCheckpointRevive && !!lastVillageCheckpoint);
+  if(canRevive){
+    usedCheckpointRevive = true;
+    respawnAtCheckpoint();
+  } else {
+    startNewRun();
+  }
+}
+
+/* ---------- Keyboard overlay controls ---------- */
+window.addEventListener("keydown", (e) => {
+  if(e.code==="Escape"){
+    if(Game.state==="SETTINGS") { backFromSettings(); return; }
+    if(Game.state==="SHOP") { closeShop(); return; }
+    if(Game.state==="PLAY") { pauseGame(); return; }
+    if(Game.state==="PAUSE") { resumeGame(); return; }
+  }
+
+  if(e.code==="Enter"){
+    if(Game.state==="DEAD") handleContinueAfterDeath();
+    if(Game.state==="WIN") startNewRun();
+  }
+});
+
+/* ---------- Main loop ---------- */
+let lastT = performance.now();
+let pausedByVisibility = false;
+
+document.addEventListener("visibilitychange", () => {
+  pausedByVisibility = document.hidden;
+  if(!pausedByVisibility) lastT = performance.now();
+});
+
+function gameUpdate(){
+  // settings overlay: keep HUD hidden; nothing else needed
+  if(Game.state==="PLAY" || Game.state==="SHOP" || Game.state==="PAUSE" || Game.state==="DEAD" || Game.state==="WIN"){
+    updateHUD();
+  } else {
+    hud.style.display="none";
+    rightHud.style.display="none";
+    prompt.style.display="none";
+  }
+}
+
+function gameStep(){
+  const now = performance.now();
+  lastT = now;
+
+  if(toastTimer>0){
+    toastTimer--;
+    if(toastTimer===0) toast.style.opacity="0";
+  }
+
+  // clear
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Determine biome
+  if(Game.state==="PLAY" || Game.state==="SHOP" || Game.state==="PAUSE" || Game.state==="DEAD" || Game.state==="WIN"){
+    currentBiome = getBiomeByX(player.pos.x);
+    if(currentBiome.id !== lastBiomeId){
+      lastBiomeId = currentBiome.id;
+      showBanner(currentBiome.name);
+    }
+  }
+
+  // Draw world even behind overlays for vibe
+  if(Game.state!=="TITLE" && Game.state!=="SETTINGS"){
+    bg.draw(ctx, camera, window.innerWidth, window.innerHeight, currentBiome);
+    map.draw(ctx, camera, currentBiome);
+
+    for(const e of enemies) e.draw(ctx, camera);
+    if(boss && boss.active) boss.draw(ctx, camera);
+    if(finalBoss && finalBoss.active) finalBoss.draw(ctx, camera);
+
+    player.draw(ctx, camera);
+    ghost.draw(ctx, camera);
+    particlesSys.draw(ctx, camera);
+  } else {
+    // title background
+    bg.draw(ctx, camera, window.innerWidth, window.innerHeight, getBiomeByX(0));
+  }
+
+  // Logic only in PLAY
+  if(!pausedByVisibility){
+    if(Game.state==="PLAY"){
+      // potions quick use
+      if(input.isJustPressed("one")) player.usePotion("hp");
+      if(input.isJustPressed("two")) player.usePotion("dash");
+      if(input.isJustPressed("three")) player.usePotion("jump");
+
+      map.update(player, enemies);
+      spawnBossIfNeeded();
+
+      const activeBoss = (finalBoss && finalBoss.active) ? finalBoss : ((boss && boss.active) ? boss : null);
+      player.update(map, activeBoss);
+      camera.follow(player);
+
+      ghost.update(player, metersFromPlayer(), !!(boss && boss.active), !!(finalBoss && finalBoss.active));
+
+      // enemy updates
+      for(let i=enemies.length-1;i>=0;i--){
+        enemies[i].update(player, map);
+        if(!enemies[i].active) enemies.splice(i,1);
+        else if(enemies[i].pos.x < camera.pos.x-800) enemies.splice(i,1);
+      }
+
+      if(boss && boss.active) boss.update(player);
+      if(finalBoss && finalBoss.active) finalBoss.update(player);
+
+      // particles update (only during play, not idle)
+      particlesSys.update();
+
+      updateVillageLogic();
+
+      // open shop
+      if(input.isJustPressed("interact") && Game.shopNearVillage){
+        openShop();
+      }
+
+      // death
+      if(player.hp<=0){
+        showDeath();
+      }
+
+      // win
+      if(finalBoss && !finalBoss.active && Game.state==="PLAY"){
+        showWin();
+        showBanner("VICTORY");
+        toastMsg("You beat the Last Hemmy");
+      }
+    }
+    else if(Game.state==="SHOP"){
+      // allow potion use inside shop too
+      if(input.isJustPressed("one") || input.isJustPressed("two") || input.isJustPressed("three")){
+        if(input.isJustPressed("one")) player.usePotion("hp");
+        if(input.isJustPressed("two")) player.usePotion("dash");
+        if(input.isJustPressed("three")) player.usePotion("jump");
+        refreshShop();
+      }
+      if(input.isJustPressed("interact")) closeShop();
+    }
+    else if(Game.state==="PAUSE"){
+      // no sim update
+    }
+    else if(Game.state==="DEAD"){
+      // wait for enter/button
+    }
+  }
+
+  // If shop state, keep prompt hidden
+  if(Game.state==="SHOP") prompt.style.display="none";
+
+  // HUD refresh
+  gameUpdate();
+
+  input.endFrame();
+  requestAnimationFrame(gameStep);
+}
+requestAnimationFrame(gameStep);
+
+/* ---------- Extra key bindings ---------- */
+window.addEventListener("keydown", (e) => {
+  // E / ESC shop handling is done in state block
+  if(e.code==="Enter"){
+    if(Game.state==="DEAD") handleContinueAfterDeath();
+  }
+});
+
+/* ---------- Title screen starts with NO MUSIC ---------- */
+showTitle();
+</script>
+
+</body>
+</html>
